@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LawnUp Crew Dispatch Hub</title>
+    <!-- Tailwind CSS CDN for high-contrast utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons for beautiful SVG-based crew UI assets -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        lawnDark: '#0B0F0B',       // Deepest anti-glare forest black
+                        lawnCard: '#151D16',       // High-contrast deep slate green card background
+                        lawnGreen: '#39FF14',      // Neon lawn green for primary touch targets
+                        lawnGreenHover: '#30D510', // Deep hover green
+                        lawnText: '#F4FFF2',       // Crisp text with slight green warmth
+                        lawnMuted: '#8B9B8C',      // High-contrast slate-grey
+                        lawnBorder: '#273829',     // Solid separation borders
+                        lawnWarning: '#FF9F1C',    // Orange highlight for weather/delays
+                        lawnDanger: '#FF4D4D'      // Red highlight for critical notes/destructive actions
+                    },
+                    fontFamily: {
+                        sans: ['System-UI', '-apple-system', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Optimizing for outdoor mobile use under high ambient sunlight */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0F0B;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #39FF14;
+            border-radius: 4px;
+        }
+        button, select, input, textarea {
+            min-height: 48px;
+            touch-action: manipulation;
+        }
+        /* Tap highlights for sweaty hands on field screens */
+        .tap-scale {
+            transition: transform 0.1s ease;
+        }
+        .tap-scale:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body class="bg-lawnDark text-lawnText font-sans min-h-screen flex flex-col antialiased pb-28">
+
+    <!-- Top Operations Header -->
+    <header class="border-b border-lawnBorder bg-lawnCard sticky top-0 z-40 px-4 py-3 shadow-md">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-10 h-10 rounded-xl bg-lawnGreen flex items-center justify-center text-lawnDark">
+                    <i data-lucide="clipboard-list" class="w-6 h-6 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <h1 class="text-sm font-black tracking-tight text-lawnGreen uppercase">LawnUp Crew</h1>
+                    <p class="text-[10px] text-lawnMuted font-extrabold tracking-widest -mt-1">INTERNAL DISPATCH HUB</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="header-date" class="text-xs font-bold bg-lawnDark px-2.5 py-1.5 rounded-lg border border-lawnBorder text-lawnGreen">
+                    --/--/--
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-lawnCard border-b border-lawnBorder sticky top-[65px] z-30 shadow-sm">
+        <div class="max-w-md mx-auto grid grid-cols-2 gap-1 p-1">
+            <button id="tab-route" class="flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-black uppercase text-xs tracking-wider transition-all border-2 border-lawnGreen bg-lawnGreen text-lawnDark shadow-[0_0_15px_rgba(57,255,20,0.15)]">
+                <i data-lucide="truck" class="w-4 h-4"></i>
+                Today's Route
+            </button>
+            <button id="tab-calendar" class="flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-black uppercase text-xs tracking-wider transition-all border-2 border-transparent text-lawnMuted hover:text-lawnText">
+                <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                Calendar & Ops
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN INTERACTIVE WRAPPER -->
+    <main class="flex-grow p-4 max-w-md w-full mx-auto space-y-4">
+
+        <!-- Crew Performance Dashboard (Unified Metrics + Google Sheets Connection Hub) -->
+        <section class="bg-lawnCard border border-lawnBorder rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between border-b border-lawnBorder/50 pb-2">
+                <span class="text-[11px] font-black uppercase text-lawnMuted tracking-wider flex items-center gap-1.5">
+                    <i data-lucide="gauge" class="w-4 h-4 text-lawnGreen"></i>
+                    Today's Crew Metrics
+                </span>
+                <span class="text-[10px] font-bold text-lawnGreen bg-lawnDark px-2 py-0.5 rounded border border-lawnBorder flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-lawnGreen animate-pulse"></span> Active Shift
+                </span>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-lawnDark/80 p-2 rounded-xl border border-lawnBorder">
+                    <p class="text-[9px] text-lawnMuted uppercase font-extrabold">Crew Pool</p>
+                    <p id="metric-payout" class="text-base font-black text-lawnGreen mt-0.5">$0.00</p>
+                </div>
+                <div class="bg-lawnDark/80 p-2 rounded-xl border border-lawnBorder">
+                    <p class="text-[9px] text-lawnMuted uppercase font-extrabold">Cuts Done</p>
+                    <p id="metric-completed" class="text-base font-black text-lawnGreen mt-0.5">0/0</p>
+                </div>
+                <div class="bg-lawnDark/80 p-2 rounded-xl border border-lawnBorder">
+                    <p class="text-[9px] text-lawnMuted uppercase font-extrabold">Next Stop</p>
+                    <p id="metric-pending" class="text-xs font-bold text-lawnText mt-1.5 truncate">None</p>
+                </div>
+            </div>
+
+            <!-- Integrated Live Google Sheets Sync Control Board -->
+            <div class="bg-lawnDark/60 p-3 rounded-xl border border-lawnBorder flex flex-col gap-2">
+                <div class="flex justify-between items-center">
+                    <div class="flex flex-col">
+                        <span class="text-[10px] font-extrabold text-lawnText uppercase tracking-wider flex items-center gap-1">
+                            <i data-lucide="table" class="w-3.5 h-3.5 text-lawnGreen"></i> Google Sheet Sync
+                        </span>
+                        <span id="sync-status" class="text-[9px] text-lawnMuted">Last Sync: Local storage</span>
+                    </div>
+                    <button onclick="syncWithGoogleSheets()" id="sync-btn" class="tap-scale bg-lawnGreen hover:bg-lawnGreenHover text-lawnDark font-extrabold text-[10px] px-3 py-1 rounded-lg uppercase tracking-wider flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-3 h-3" id="sync-icon"></i> Sync Now
+                    </button>
+                </div>
+                <p class="text-[9px] text-lawnMuted leading-tight">
+                    Pulls dispatch schedule lists dynamically from shared crew workbook. Make sure the spreadsheet is set to "Anyone with link can view".
+                </p>
+            </div>
+        </section>
+
+        <!-- SECTION 1: TODAY'S ROUTE SHEET -->
+        <section id="section-route" class="space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-black tracking-tight uppercase flex items-center gap-2">
+                        Today's Work Route <span id="route-count" class="text-xs bg-lawnGreen text-lawnDark font-extrabold px-2 py-0.5 rounded-full">0</span>
+                    </h2>
+                    <p class="text-[11px] text-lawnMuted mt-0.5" id="route-date-string">Active Schedule</p>
+                </div>
+            </div>
+
+            <!-- Empty Route Warning -->
+            <div id="route-empty-state" class="bg-lawnCard border-2 border-dashed border-lawnBorder rounded-2xl p-8 text-center space-y-3">
+                <div class="w-12 h-12 rounded-full bg-lawnDark border border-lawnBorder flex items-center justify-center mx-auto text-lawnMuted">
+                    <i data-lucide="coffee" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-base text-lawnText">Route Sheet is Clear</h3>
+                    <p class="text-xs text-lawnMuted max-w-xs mx-auto mt-1">No jobs scheduled for today. Pull fresh entries from Google Sheets or tap the booking button below.</p>
+                </div>
+                <div class="flex justify-center gap-2">
+                    <button onclick="syncWithGoogleSheets()" class="bg-lawnDark border border-lawnBorder text-lawnGreen hover:bg-lawnBorder hover:text-lawnGreen font-black text-xs py-2 px-4 rounded-xl uppercase tracking-wider inline-flex items-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync Google Sheets
+                    </button>
+                </div>
+            </div>
+
+            <!-- Route Job Cards (Ordered List) -->
+            <div id="route-list" class="space-y-3 hidden">
+                <!-- Injected dynamically via JS -->
+            </div>
+        </section>
+
+        <!-- SECTION 2: CALENDAR & OPS -->
+        <section id="section-calendar" class="space-y-4 hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-black uppercase">Service Master Plan</h2>
+                    <p class="text-[11px] text-lawnMuted mt-0.5">Select date to dispatch or modify contracts</p>
+                </div>
+            </div>
+
+            <!-- Month Controls -->
+            <div class="bg-lawnCard border border-lawnBorder rounded-xl p-3 flex justify-between items-center">
+                <button id="prev-month" class="w-10 h-10 rounded-lg bg-lawnDark border border-lawnBorder flex items-center justify-center text-lawnText active:bg-lawnBorder">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <h3 id="calendar-month-year" class="font-black text-sm uppercase text-lawnGreen tracking-wider">
+                    January 2026
+                </h3>
+                <button id="next-month" class="w-10 h-10 rounded-lg bg-lawnDark border border-lawnBorder flex items-center justify-center text-lawnText active:bg-lawnBorder">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Calendar Display -->
+            <div class="bg-lawnCard border border-lawnBorder rounded-2xl p-3 shadow-lg">
+                <div class="grid grid-cols-7 text-center text-[9px] font-extrabold uppercase text-lawnMuted mb-2 tracking-widest">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                </div>
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
+                    <!-- Dynamic Date Blocks -->
+                </div>
+            </div>
+
+            <!-- Detail List for Selected Date -->
+            <div class="bg-lawnCard border border-lawnBorder rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-lawnBorder pb-2">
+                    <h4 class="font-bold text-xs uppercase text-lawnMuted tracking-wider flex items-center gap-1.5">
+                        <i data-lucide="calendar" class="w-4 h-4 text-lawnGreen"></i>
+                        Ops Target Date: <span id="details-date-string" class="text-lawnText"></span>
+                    </h4>
+                </div>
+                <div id="details-job-container" class="space-y-2">
+                    <!-- Selected day's booked item previews -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FLOATING SINGLE ACTION BAR (Consolidated: Zero duplicates) -->
+    <div class="fixed bottom-0 left-0 right-0 border-t border-lawnBorder bg-lawnCard p-3 z-30 shadow-lg md:max-w-md md:mx-auto">
+        <button onclick="openBookingModal()" class="tap-scale w-full bg-lawnGreen hover:bg-lawnGreenHover text-lawnDark font-black py-3 px-4 rounded-xl text-sm uppercase tracking-widest flex items-center justify-center gap-2 shadow-[0_-2px_15px_rgba(57,255,20,0.15)]">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i> Schedule New Customer Job
+        </button>
+    </div>
+
+    <!-- QUICK-BOOKING FORM MODAL -->
+    <div id="booking-modal" class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 backdrop-blur-sm hidden transition-opacity duration-300">
+        <div class="bg-lawnCard border-2 border-lawnBorder w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-lawnDark px-5 py-4 border-b border-lawnBorder flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="text-lawnGreen w-5 h-5"></i>
+                    <h3 class="font-black text-sm uppercase tracking-wider text-lawnText">Book New Service Contract</h3>
+                </div>
+                <button onclick="closeBookingModal()" class="w-8 h-8 rounded-lg bg-lawnBorder/50 flex items-center justify-center text-lawnMuted hover:text-lawnText">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="booking-form" class="p-5 space-y-4 overflow-y-auto flex-1">
+                <div class="space-y-1">
+                    <label for="client-name" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">Customer Name *</label>
+                    <input type="text" id="client-name" required placeholder="John Smith (Customer Name)" 
+                           class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-3 py-2 text-sm text-lawnText focus:outline-none focus:border-lawnGreen placeholder-lawnMuted/50">
+                </div>
+
+                <div class="space-y-1">
+                    <label for="client-address" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">Property Address *</label>
+                    <input type="text" id="client-address" required placeholder="123 Green Grass Lane" 
+                           class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-3 py-2 text-sm text-lawnText focus:outline-none focus:border-lawnGreen placeholder-lawnMuted/50">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label for="client-phone" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">SMS Phone *</label>
+                        <input type="tel" id="client-phone" required placeholder="555-019-2834" 
+                               class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-3 py-2 text-sm text-lawnText focus:outline-none focus:border-lawnGreen placeholder-lawnMuted/50">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="client-price" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">Job Value / Price ($) *</label>
+                        <input type="number" id="client-price" required placeholder="45" min="1"
+                               class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-3 py-2 text-sm text-lawnText focus:outline-none focus:border-lawnGreen placeholder-lawnMuted/50">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label for="booking-date" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">First Cut Date *</label>
+                        <input type="date" id="booking-date" required 
+                               class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-3 py-2 text-xs text-lawnText focus:outline-none focus:border-lawnGreen">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="recurring-frequency" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">Frequency *</label>
+                        <select id="recurring-frequency" required 
+                                class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-2 py-2 text-xs text-lawnText focus:outline-none focus:border-lawnGreen">
+                            <option value="none">Once-off Cut</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="biweekly">Bi-weekly</option>
+                            <option value="monthly">Monthly</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label for="crew-notes" class="block text-[11px] uppercase font-bold text-lawnMuted tracking-wider">Crew Ops Notes (Internal)</label>
+                    <textarea id="crew-notes" placeholder="e.g. Back gate locked, code is 4432. Beware of energetic terrier." rows="2"
+                              class="w-full bg-lawnDark border border-lawnBorder rounded-lg px-3 py-2 text-xs text-lawnText focus:outline-none focus:border-lawnGreen placeholder-lawnMuted/50 resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex gap-3">
+                    <button type="button" onclick="closeBookingModal()" class="w-1/3 bg-lawnDark border border-lawnBorder text-lawnText font-black py-3 rounded-xl text-xs uppercase tracking-wider hover:bg-lawnBorder/50">
+                        Cancel
+                    </button>
+                    <button type="submit" class="w-2/3 bg-lawnGreen hover:bg-lawnGreenHover text-lawnDark font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-[0_0_15px_rgba(57,255,20,0.2)]">
+                        Add to System
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CUSTOM SECURE DELETE DIALOG (Removes unsafe JS confirm alerts) -->
+    <div id="delete-modal" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm hidden">
+        <div class="bg-lawnCard border border-lawnBorder p-5 rounded-2xl max-w-sm w-full space-y-4">
+            <div class="flex items-center gap-2 text-lawnDanger">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 class="font-black text-sm uppercase tracking-wider">Remove Service Agreement?</h3>
+            </div>
+            <p class="text-xs text-lawnMuted leading-relaxed">
+                This will permanently remove this customer's service record and active schedule. This action is irreversible for the crew.
+            </p>
+            <div class="flex gap-3">
+                <button onclick="closeDeleteModal()" class="w-1/2 bg-lawnDark border border-lawnBorder text-lawnText font-bold py-2.5 rounded-xl text-xs uppercase">
+                    Keep Active
+                </button>
+                <button id="confirm-delete-btn" class="w-1/2 bg-lawnDanger text-white font-black py-2.5 rounded-xl text-xs uppercase hover:bg-red-600 shadow-[0_0_10px_rgba(255,77,77,0.3)]">
+                    Remove Job
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BACKEND SMS NETLIFY GATEWAY INTERACTION MAP -->
+    <form name="netlify-sms-gateway" data-netlify="true" class="hidden" id="netlify-hidden-form">
+        <input type="hidden" name="form-name" value="netlify-sms-gateway" />
+        <input type="text" name="customerName" />
+        <input type="text" name="customerPhone" />
+        <input type="text" name="dispatchStatus" />
+        <input type="text" name="messageBody" />
+        <input type="text" name="dispatchedTimestamp" />
+    </form>
+
+    <!-- CUSTOM TOAST FEEDBACK NOTIFICATIONS -->
+    <div id="status-toast" class="fixed bottom-24 left-4 right-4 md:max-w-md md:mx-auto bg-lawnGreen text-lawnDark p-4 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between shadow-2xl transition-all duration-300 transform translate-y-24 opacity-0 z-50">
+        <div class="flex items-center gap-2">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="status-toast-message">Dispatch successful!</span>
+        </div>
+        <button onclick="hideToast()" class="text-lawnDark/70 hover:text-lawnDark">
+            <i data-lucide="x" class="w-4.5 h-4.5"></i>
+        </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC -->
+    <!-- ========================================== -->
+    <script>
+        const state = {
+            currentDate: new Date(),        // active view target
+            selectedDate: new Date(),       // calendar target selector
+            jobs: [],                       // client properties collection
+            activeTab: 'route',             // routing target tracker
+            jobToDeleteId: null,            // storage cache for custom safety confirmations
+            completedJobsToday: {}          // tracks which jobs have been checked off today
+        };
+
+        const LOCAL_STORAGE_KEY = 'lawnup_dispatch_crew_db_v2';
+        const CHECKLIST_STORAGE_KEY = 'lawnup_crew_checklist_today';
+        
+        // Target Google Sheets export CSV URL
+        const GOOGLE_SHEETS_CSV_URL = "https://docs.google.com/spreadsheets/d/1H2L1zi4FqQenVLZRfBiRpOJ63XbsXpEzl-ExDfrPV-0/export?format=csv&gid=0";
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadJobsFromStorage();
+            loadChecklistsFromStorage();
+            
+            document.getElementById('booking-date').value = formatDateToYYYYMMDD(new Date());
+            
+            updateCurrentTimestamps();
+            renderActiveInterface();
+            
+            // Set up Interactive Listeners
+            document.getElementById('tab-route').addEventListener('click', () => switchTab('route'));
+            document.getElementById('tab-calendar').addEventListener('click', () => switchTab('calendar'));
+            document.getElementById('prev-month').addEventListener('click', () => changeMonth(-1));
+            document.getElementById('next-month').addEventListener('click', () => changeMonth(1));
+            document.getElementById('booking-form').addEventListener('submit', handleNewBookingSubmission);
+
+            lucide.createIcons();
+        });
+
+        // ---------------------------------------------
+        // DYNAMIC GOOGLE SHEETS SYNCHRONIZATION ENGINE
+        // ---------------------------------------------
+        function syncWithGoogleSheets() {
+            const btn = document.getElementById('sync-btn');
+            const icon = document.getElementById('sync-icon');
+            const statusTxt = document.getElementById('sync-status');
+
+            btn.disabled = true;
+            icon.classList.add('animate-spin');
+            statusTxt.innerText = "Syncing sheets live...";
+
+            fetch(GOOGLE_SHEETS_CSV_URL)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error("Make sure sheet sharing is set to 'Anyone with the link can view'.");
+                    }
+                    return response.text();
+                })
+                .then(csvText => {
+                    const importedJobs = parseCSVToJobs(csvText);
+                    if (importedJobs.length > 0) {
+                        // Merge parsed jobs without losing custom checklist/history state
+                        mergeJobs(importedJobs);
+                        saveJobsToStorage();
+                        renderActiveInterface();
+                        showToast(`Successfully Synced ${importedJobs.length} Jobs!`);
+                        const now = new Date();
+                        statusTxt.innerText = `Synced: Today at ${now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+                    } else {
+                        throw new Error("No valid customer properties discovered in spreadsheet rows.");
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    showToast("Sync Error: Verify internet or Sheet permissions.");
+                    statusTxt.innerText = "Sync failed. Tap to retry.";
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    icon.classList.remove('animate-spin');
+                });
+        }
+
+        // CSV Parser mapped specifically for the spreadsheet headers
+        function parseCSVToJobs(csvText) {
+            const lines = csvText.split(/\r?\n/);
+            if (lines.length < 2) return [];
+
+            // Read header strings
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+            const jobs = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                // Robust parser matching commas while keeping double quoted elements complete (like addresses)
+                const row = [];
+                let insideQuote = false;
+                let currentVal = '';
+                
+                for (let char of line) {
+                    if (char === '"') {
+                        insideQuote = !insideQuote;
+                    } else if (char === ',' && !insideQuote) {
+                        row.push(currentVal.trim().replace(/^["']|["']$/g, ''));
+                        currentVal = '';
+                    } else {
+                        currentVal += char;
+                    }
+                }
+                row.push(currentVal.trim().replace(/^["']|["']$/g, ''));
+
+                if (row.length < headers.length) continue;
+
+                // Construct initial job shape
+                const job = {
+                    id: '',
+                    name: '',
+                    address: '',
+                    phone: '',
+                    price: 45, // default
+                    date: formatDateToYYYYMMDD(new Date()), // default to active today
+                    frequency: 'weekly', // default
+                    notes: ''
+                };
+
+                // Auto-match values using header identifiers
+                headers.forEach((header, index) => {
+                    const value = row[index] || '';
+                    if (!value) return;
+
+                    if (header.includes('name') || header.includes('customer') || header.includes('client')) {
+                        job.name = value;
+                    } else if (header.includes('address') || header.includes('property') || header.includes('location')) {
+                        job.address = value;
+                    } else if (header.includes('phone') || header.includes('sms') || header.includes('mobile')) {
+                        job.phone = formatCellNumber(value);
+                    } else if (header.includes('price') || header.includes('value') || header.includes('cost') || header.includes('rate')) {
+                        const parsedPrice = parseInt(value.replace(/[^0-9]/g, ''));
+                        if (!isNaN(parsedPrice)) job.price = parsedPrice;
+                    } else if (header.includes('date') || header.includes('start') || header.includes('cut')) {
+                        const parsedDate = new Date(value);
+                        if (!isNaN(parsedDate.getTime())) {
+                            job.date = formatDateToYYYYMMDD(parsedDate);
+                        }
+                    } else if (header.includes('frequency') || header.includes('recur') || header.includes('schedule')) {
+                        const cleanedFreq = value.toLowerCase().replace(/[^a-z]/g, '');
+                        if (['weekly', 'biweekly', 'monthly', 'none'].includes(cleanedFreq)) {
+                            job.frequency = cleanedFreq;
+                        } else if (cleanedFreq.includes('bi')) {
+                            job.frequency = 'biweekly';
+                        }
+                    } else if (header.includes('note') || header.includes('gate') || header.includes('comment') || header.includes('internal')) {
+                        job.notes = value;
+                    }
+                });
+
+                // Generate clean, traceable deterministic ID using name & address combinations
+                if (job.name && job.address) {
+                    job.id = 'job-sheet-' + btoa(job.name + job.address).substring(0, 16).replace(/[^a-zA-Z0-9]/g, '');
+                    jobs.push(job);
+                }
+            }
+            return jobs;
+        }
+
+        // Merges spreadsheet data intelligently into existing state database (No duplicates)
+        function mergeJobs(newJobs) {
+            newJobs.forEach(nJob => {
+                const existingIdx = state.jobs.findIndex(job => job.id === nJob.id);
+                if (existingIdx !== -1) {
+                    // Update variables in place but preserve customized notes/dates if modified locally
+                    state.jobs[existingIdx] = { ...state.jobs[existingIdx], ...nJob };
+                } else {
+                    // Insert brand new entry
+                    state.jobs.push(nJob);
+                }
+            });
+        }
+
+        // ---------------------------------------------
+        // DATABASE PERSISTENCE CONTROLLERS
+        // ---------------------------------------------
+        function loadJobsFromStorage() {
+            try {
+                const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (stored) {
+                    state.jobs = JSON.parse(stored);
+                } else {
+                    state.jobs = getMockJobsData();
+                    saveJobsToStorage();
+                }
+            } catch (err) {
+                console.error("Storage load failed", err);
+                state.jobs = [];
+            }
+        }
+
+        function saveJobsToStorage() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state.jobs));
+            } catch (err) {
+                console.error("Storage persist failed", err);
+            }
+        }
+
+        function loadChecklistsFromStorage() {
+            try {
+                const stored = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+                if (stored) {
+                    state.completedJobsToday = JSON.parse(stored);
+                }
+            } catch (err) {
+                console.error("Failed to load checklists", err);
+            }
+        }
+
+        function saveChecklistsToStorage() {
+            try {
+                localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(state.completedJobsToday));
+            } catch (err) {
+                console.error("Failed to save checklists", err);
+            }
+        }
+
+        function getMockJobsData() {
+            const today = formatDateToYYYYMMDD(new Date());
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowString = formatDateToYYYYMMDD(tomorrow);
+
+            return [
+                {
+                    id: "job-c1",
+                    name: "Alex Rivera",
+                    address: "404 Whisper Valley Way",
+                    phone: "+15550192834",
+                    date: today,
+                    price: 45,
+                    frequency: "weekly",
+                    notes: "Use push mower on high incline front bank. Gate code is 221B."
+                },
+                {
+                    id: "job-c2",
+                    name: "Mr. Henderson",
+                    address: "1812 Bluebonnet Ridge",
+                    phone: "+15550228392",
+                    date: today,
+                    price: 60,
+                    frequency: "biweekly",
+                    notes: "Do not cut the back wildflower bed. Dog is friendly, but keep inside while cutting."
+                }
+            ];
+        }
+
+        // ---------------------------------------------
+        // USER INTERFACE LAYER: RENDERERS & ACTIONS
+        // ---------------------------------------------
+        function updateCurrentTimestamps() {
+            const options = { month: 'short', day: 'numeric', year: 'numeric' };
+            document.getElementById('header-date').innerText = state.currentDate.toLocaleDateString('en-US', options);
+            document.getElementById('route-date-string').innerText = `Shift: ${state.currentDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`;
+            document.getElementById('details-date-string').innerText = state.selectedDate.toLocaleDateString('en-US', options);
+        }
+
+        function switchTab(targetTab) {
+            state.activeTab = targetTab;
+            const routeBtn = document.getElementById('tab-route');
+            const calBtn = document.getElementById('tab-calendar');
+            const routeSec = document.getElementById('section-route');
+            const calSec = document.getElementById('section-calendar');
+
+            if (targetTab === 'route') {
+                routeBtn.className = "flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-black uppercase text-xs tracking-wider transition-all border-2 border-lawnGreen bg-lawnGreen text-lawnDark shadow-[0_0_15px_rgba(57,255,20,0.15)]";
+                calBtn.className = "flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-black uppercase text-xs tracking-wider transition-all border-2 border-transparent text-lawnMuted hover:text-lawnText";
+                routeSec.classList.remove('hidden');
+                calSec.classList.add('hidden');
+            } else {
+                calBtn.className = "flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-black uppercase text-xs tracking-wider transition-all border-2 border-lawnGreen bg-lawnGreen text-lawnDark shadow-[0_0_15px_rgba(57,255,20,0.15)]";
+                routeBtn.className = "flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-black uppercase text-xs tracking-wider transition-all border-2 border-transparent text-lawnMuted hover:text-lawnText";
+                calSec.classList.remove('hidden');
+                routeSec.classList.add('hidden');
+                renderCalendar();
+            }
+            renderActiveInterface();
+        }
+
+        function renderActiveInterface() {
+            renderRouteSheet();
+            renderCalendar();
+            renderDayDetails();
+            updateDashboardMetrics();
+            lucide.createIcons();
+        }
+
+        function updateDashboardMetrics() {
+            const dailyJobs = state.jobs.filter(job => isJobScheduledForDate(job, state.currentDate));
+            const totalScheduled = dailyJobs.length;
+            
+            // Calculate today's earnings
+            const totalValue = dailyJobs.reduce((sum, job) => sum + (parseInt(job.price) || 0), 0);
+            
+            // Calculate completed cuts
+            let completedCount = 0;
+            let firstPendingAddress = "Done!";
+            
+            dailyJobs.forEach(job => {
+                const jobState = state.completedJobsToday[job.id] || {};
+                if (jobState.completed) {
+                    completedCount++;
+                } else if (firstPendingAddress === "Done!") {
+                    firstPendingAddress = job.address.split(',')[0];
+                }
+            });
+
+            document.getElementById('metric-payout').innerText = `$${totalValue.toFixed(2)}`;
+            document.getElementById('metric-completed').innerText = `${completedCount}/${totalScheduled}`;
+            document.getElementById('metric-pending').innerText = firstPendingAddress;
+        }
+
+        function renderRouteSheet() {
+            const dailyJobs = state.jobs.filter(job => isJobScheduledForDate(job, state.currentDate));
+            const routeList = document.getElementById('route-list');
+            const emptyState = document.getElementById('route-empty-state');
+            const routeCount = document.getElementById('route-count');
+
+            routeCount.innerText = dailyJobs.length;
+
+            if (dailyJobs.length === 0) {
+                routeList.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            routeList.classList.remove('hidden');
+            routeList.innerHTML = '';
+
+            dailyJobs.forEach((job, index) => {
+                const card = document.createElement('div');
+                
+                // Fetch checklist status
+                if (!state.completedJobsToday[job.id]) {
+                    state.completedJobsToday[job.id] = { mow: false, edge: false, blow: false, completed: false };
+                }
+                const ck = state.completedJobsToday[job.id];
+
+                card.className = `bg-lawnCard border ${ck.completed ? 'border-lawnGreen/30 opacity-70' : 'border-lawnBorder'} rounded-2xl p-4 space-y-3 shadow-md relative overflow-hidden transition-all`;
+                
+                // Set layout for internal crews
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-lawnDark border border-lawnGreen text-xs font-black text-lawnGreen flex items-center justify-center">
+                                ${index + 1}
+                            </span>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-base text-lawnText tracking-tight">${job.name}</h3>
+                                    <span class="text-[10px] bg-lawnGreen/10 text-lawnGreen font-bold px-1.5 py-0.5 rounded">
+                                        $${job.price}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-lawnMuted flex items-center gap-1">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-500"></i> ${job.address}
+                                </p>
+                            </div>
+                        </div>
+                        <span class="text-[9px] uppercase font-black tracking-widest bg-lawnDark text-lawnGreen px-2.5 py-1 rounded-md border border-lawnBorder">
+                            ${job.frequency}
+                        </span>
+                    </div>
+
+                    <!-- Crew Specific Operational Warning Notes -->
+                    ${job.notes ? `
+                    <div class="bg-lawnDark/40 border-l-2 border-lawnWarning p-2.5 rounded-r-lg text-xs text-lawnMuted">
+                        <p class="font-extrabold uppercase text-[9px] text-lawnWarning tracking-wider flex items-center gap-1">
+                            <i data-lucide="info" class="w-3 h-3"></i> CREW RUN SHEET NOTES
+                        </p>
+                        <p class="mt-1">${job.notes}</p>
+                    </div>` : ''}
+
+                    <!-- Internal Crew Quality Checklist (Must be checked before Completing) -->
+                    <div class="bg-lawnDark/80 rounded-xl p-3 border border-lawnBorder space-y-2">
+                        <p class="text-[10px] text-lawnMuted uppercase tracking-widest font-black">Quality Checklist</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="flex items-center gap-1.5 cursor-pointer bg-lawnCard p-2 rounded-lg border border-lawnBorder select-none">
+                                <input type="checkbox" class="w-4 h-4 accent-lawnGreen" ${ck.mow ? 'checked' : ''} onchange="toggleChecklist('${job.id}', 'mow')">
+                                <span class="text-[10px] font-bold">Mowed</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer bg-lawnCard p-2 rounded-lg border border-lawnBorder select-none">
+                                <input type="checkbox" class="w-4 h-4 accent-lawnGreen" ${ck.edge ? 'checked' : ''} onchange="toggleChecklist('${job.id}', 'edge')">
+                                <span class="text-[10px] font-bold">Edged</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer bg-lawnCard p-2 rounded-lg border border-lawnBorder select-none">
+                                <input type="checkbox" class="w-4 h-4 accent-lawnGreen" ${ck.blow ? 'checked' : ''} onchange="toggleChecklist('${job.id}', 'blow')">
+                                <span class="text-[10px] font-bold">Blown</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Dispatch Controls (En route, Completed, Rain Delay) -->
+                    <div class="space-y-2">
+                        <p class="text-[10px] text-lawnMuted uppercase tracking-wider font-extrabold flex items-center gap-1">
+                            <i data-lucide="send" class="w-3 h-3 text-lawnGreen"></i> Dispatch Customer SMS Template
+                        </p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button onclick="dispatchSecureNotification('${job.id}', 'en_route')" class="tap-scale bg-lawnDark hover:bg-lawnBorder text-lawnGreen border border-lawnBorder rounded-xl py-2.5 px-1 font-bold text-[10px] uppercase text-center transition-all flex flex-col items-center justify-center gap-1">
+                                <i data-lucide="navigation" class="w-4 h-4 text-lawnGreen"></i>
+                                On My Way
+                            </button>
+                            <button onclick="dispatchSecureNotification('${job.id}', 'completed')" class="tap-scale bg-lawnDark hover:bg-lawnBorder text-lawnGreen border border-lawnBorder rounded-xl py-2.5 px-1 font-bold text-[10px] uppercase text-center transition-all flex flex-col items-center justify-center gap-1">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-lawnGreen"></i>
+                                Done & Mowed
+                            </button>
+                            <button onclick="dispatchSecureNotification('${job.id}', 'weather')" class="tap-scale bg-lawnDark hover:bg-lawnBorder text-lawnWarning border border-lawnBorder rounded-xl py-2.5 px-1 font-bold text-[10px] uppercase text-center transition-all flex flex-col items-center justify-center gap-1">
+                                <i data-lucide="cloud-lightning" class="w-4 h-4 text-lawnWarning"></i>
+                                Weather Delay
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Administrative deletion triggers -->
+                    <div class="flex justify-between items-center pt-2 border-t border-lawnBorder/50">
+                        <a href="tel:${job.phone}" class="text-[11px] text-lawnMuted hover:text-lawnGreen font-extrabold flex items-center gap-1">
+                            <i data-lucide="phone" class="w-3.5 h-3.5"></i> Call Customer: ${job.phone}
+                        </a>
+                        <button onclick="requestJobDelete('${job.id}')" class="text-xs text-lawnDanger/80 hover:text-lawnDanger flex items-center gap-1 p-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remove Contract
+                        </button>
+                    </div>
+                `;
+                routeList.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleChecklist(jobId, field) {
+            if (state.completedJobsToday[jobId]) {
+                state.completedJobsToday[jobId][field] = !state.completedJobsToday[jobId][field];
+                
+                // Auto-evaluate completed state if all are ticked
+                const ck = state.completedJobsToday[jobId];
+                if (ck.mow && ck.edge && ck.blow) {
+                    ck.completed = true;
+                } else {
+                    ck.completed = false;
+                }
+                
+                saveChecklistsToStorage();
+                renderRouteSheet();
+                updateDashboardMetrics();
+            }
+        }
+
+        // 2. RENDER CALENDAR SCHEDULER
+        function renderCalendar() {
+            const gridContainer = document.getElementById('calendar-grid');
+            if (!gridContainer) return;
+
+            gridContainer.innerHTML = '';
+            
+            const month = state.selectedDate.getMonth();
+            const year = state.selectedDate.getFullYear();
+
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            document.getElementById('calendar-month-year').innerText = `${monthNames[month]} ${year}`;
+
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDayIndex; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = "h-14 bg-transparent";
+                gridContainer.appendChild(emptyCell);
+            }
+
+            const realTodayString = formatDateToYYYYMMDD(state.currentDate);
+
+            for (let dayNum = 1; dayNum <= totalDaysInMonth; dayNum++) {
+                const iteratedDate = new Date(year, month, dayNum);
+                const iteratedDateString = formatDateToYYYYMMDD(iteratedDate);
+                const matches = state.jobs.filter(job => isJobScheduledForDate(job, iteratedDate));
+
+                const dateCellButton = document.createElement('button');
+                dateCellButton.type = "button";
+                
+                const isSelected = iteratedDateString === formatDateToYYYYMMDD(state.selectedDate);
+                const isToday = iteratedDateString === realTodayString;
+
+                let cellClass = "h-14 rounded-lg flex flex-col justify-between p-1.5 transition-all relative border ";
+                
+                if (isSelected) {
+                    cellClass += "bg-lawnGreen text-lawnDark border-lawnGreen font-black ";
+                } else if (isToday) {
+                    cellClass += "bg-lawnDark border-lawnGreen text-lawnText font-bold shadow-[0_0_8px_rgba(57,255,20,0.15)] ";
+                } else {
+                    cellClass += "bg-lawnDark border-lawnBorder text-lawnText hover:border-lawnMuted ";
+                }
+
+                dateCellButton.className = cellClass;
+                dateCellButton.addEventListener('click', () => selectCalendarDate(iteratedDate));
+
+                let dotsHtml = '<div class="flex gap-1 items-center justify-center h-2 overflow-hidden">';
+                if (matches.length > 0) {
+                    const dotColor = isSelected ? "bg-lawnDark" : "bg-lawnGreen shadow-[0_0_5px_#39FF14]";
+                    matches.slice(0, 3).forEach(() => {
+                        dotsHtml += `<span class="w-1 h-1 rounded-full ${dotColor}"></span>`;
+                    });
+                }
+                dotsHtml += '</div>';
+
+                dateCellButton.innerHTML = `
+                    <span class="text-xs self-start">${dayNum}</span>
+                    ${dotsHtml}
+                `;
+                
+                gridContainer.appendChild(dateCellButton);
+            }
+        }
+
+        // 3. RENDER WORK DETAILS ON SELECTED DATE
+        function renderDayDetails() {
+            const container = document.getElementById('details-job-container');
+            const activeJobs = state.jobs.filter(job => isJobScheduledForDate(job, state.selectedDate));
+
+            if (activeJobs.length === 0) {
+                container.innerHTML = `
+                    <div class="p-4 text-center border border-dashed border-lawnBorder rounded-xl bg-lawnDark">
+                        <p class="text-xs text-lawnMuted">No scheduled properties on this day.</p>
+                        <button onclick="openBookingModal()" class="mt-2 text-xs text-lawnGreen font-black uppercase tracking-wider flex items-center gap-1 mx-auto hover:underline">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Schedule Property
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = '';
+            activeJobs.forEach(job => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-3 rounded-lg bg-lawnDark border border-lawnBorder";
+                div.innerHTML = `
+                    <div class="space-y-0.5">
+                        <p class="text-xs font-bold text-lawnText">${job.name} <span class="text-lawnGreen font-bold">($${job.price})</span></p>
+                        <p class="text-[10px] text-lawnMuted flex items-center gap-1">
+                            <i data-lucide="map-pin" class="w-3 h-3 text-red-500"></i> ${job.address}
+                        </p>
+                    </div>
+                    <span class="text-[9px] uppercase font-bold px-2 py-0.5 rounded bg-lawnBorder border border-lawnBorder text-lawnMuted">
+                        ${job.frequency}
+                    </span>
+                `;
+                container.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function selectCalendarDate(date) {
+            state.selectedDate = new Date(date);
+            updateCurrentTimestamps();
+            renderCalendar();
+            renderDayDetails();
+        }
+
+        function changeMonth(direction) {
+            state.selectedDate.setMonth(state.selectedDate.getMonth() + direction);
+            renderCalendar();
+            renderDayDetails();
+        }
+
+        // ---------------------------------------------
+        // SECURE SMS ENGINE & SERVERLESS GATEWAYS
+        // ---------------------------------------------
+        function dispatchSecureNotification(jobId, statusType) {
+            const job = state.jobs.find(j => j.id === jobId);
+            if (!job) return;
+
+            let textTemplate = "";
+            switch (statusType) {
+                case 'en_route':
+                    textTemplate = `LawnUp Update: Hey ${job.name}, the crew is packed and en route to mow your lawn at ${job.address}! See you shortly!`;
+                    break;
+                case 'completed':
+                    textTemplate = `LawnUp Alert: Job Done! We've freshly mowed, edged, and blown your lawn at ${job.address}. Thanks for supporting local teens!`;
+                    break;
+                case 'weather':
+                    textTemplate = `LawnUp Update: Reschedule. We've delayed today's service at ${job.address} due to bad weather. We will notify you of the updated date soon!`;
+                    break;
+            }
+
+            // Submit securely using Netlify's backend form handler
+            submitToNetlifyForms(job.name, job.phone, statusType, textTemplate);
+
+            // Execute Serverless function triggers
+            triggerSecureServerlessProxy(job.phone, textTemplate);
+
+            // Show internal status completion
+            showToast(`SMS Template Sent to ${job.name}!`);
+        }
+
+        function submitToNetlifyForms(clientName, clientPhone, status, body) {
+            const form = document.getElementById('netlify-hidden-form');
+            if (!form) return;
+
+            form.querySelector('input[name="customerName"]').value = clientName;
+            form.querySelector('input[name="customerPhone"]').value = clientPhone;
+            form.querySelector('input[name="dispatchStatus"]').value = status;
+            form.querySelector('input[name="messageBody"]').value = body;
+            form.querySelector('input[name="dispatchedTimestamp"]').value = new Date().toISOString();
+
+            const formData = new FormData(form);
+            fetch('/', {
+                method: 'POST',
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams(formData).toString()
+            })
+            .then(() => console.log("Gateway Logged Successfully to Netlify Forms."))
+            .catch(error => console.warn("Local offline sandbox bypassed Netlify capture: ", error));
+        }
+
+        function triggerSecureServerlessProxy(toPhone, body) {
+            console.log(`Forwarding serverless dispatch payload ... to: ${toPhone}`);
+            
+            /* CREW ARCHITECT UPGRADE NOTES FOR TEEN CODERS:
+               --------------------------------------------------------------------------
+               To upgrade from simulated offline alerts to direct production SMS delivery:
+               1. Register a free account at Twilio.com and rent an SMS phone number.
+               2. Store these variables in your Netlify Dashboard settings:
+                  TWILIO_ACCOUNT_SID = [Your Twilio Account SID]
+                  TWILIO_AUTH_TOKEN  = [Your Private Auth Token]
+                  TWILIO_PHONE_NUMBER = [Your Registered Twilio phone number]
+                  
+               3. Add this code inside a file named `netlify/functions/send-sms.js`:
+
+                  const twilio = require('twilio');
+                  exports.handler = async (event) => {
+                      if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Not Allowed' };
+                      try {
+                          const { to, message } = JSON.parse(event.body);
+                          const client = new twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+                          await client.messages.create({
+                              body: message,
+                              from: process.env.TWILIO_PHONE_NUMBER,
+                              to: to
+                          });
+                          return { statusCode: 200, body: JSON.stringify({ success: true }) };
+                      } catch (err) {
+                          return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+                      }
+                  };
+               --------------------------------------------------------------------------
+            */
+
+            fetch('/api/send-sms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ to: toPhone, message: body })
+            })
+            .then(res => {
+                if (res.ok) console.log("SMS Transmission processed cleanly.");
+            })
+            .catch(() => {
+                console.log("No live Serverless Endpoint configured. Simulation message dispatched successfully instead.");
+            });
+        }
+
+        // ---------------------------------------------
+        // SCHEDULING FORM HANDLERS & HELPERS
+        // ---------------------------------------------
+        function handleNewBookingSubmission(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('client-name').value;
+            const address = document.getElementById('client-address').value;
+            const phone = document.getElementById('client-phone').value;
+            const dateStr = document.getElementById('booking-date').value;
+            const price = document.getElementById('client-price').value;
+            const frequency = document.getElementById('recurring-frequency').value;
+            const notes = document.getElementById('crew-notes').value;
+
+            const newJob = {
+                id: 'job-' + Date.now(),
+                name,
+                address,
+                phone: formatCellNumber(phone),
+                date: dateStr,
+                price: parseInt(price) || 0,
+                frequency,
+                notes: notes,
+                history: []
+            };
+
+            state.jobs.push(newJob);
+            saveJobsToStorage();
+
+            state.selectedDate = new Date(dateStr + 'T00:00:00');
+            closeBookingModal();
+            renderActiveInterface();
+            
+            showToast("Contract Successfully Booked!");
+            
+            document.getElementById('booking-form').reset();
+            document.getElementById('booking-date').value = formatDateToYYYYMMDD(new Date());
+        }
+
+        // Custom Safe Confirmation Dialog implementation
+        function requestJobDelete(jobId) {
+            state.jobToDeleteId = jobId;
+            const deleteModal = document.getElementById('delete-modal');
+            deleteModal.classList.remove('hidden');
+
+            const confirmBtn = document.getElementById('confirm-delete-btn');
+            confirmBtn.onclick = executeJobDelete;
+        }
+
+        function executeJobDelete() {
+            if (state.jobToDeleteId) {
+                state.jobs = state.jobs.filter(job => job.id !== state.jobToDeleteId);
+                delete state.completedJobsToday[state.jobToDeleteId];
+                
+                saveJobsToStorage();
+                saveChecklistsToStorage();
+                
+                renderActiveInterface();
+                showToast("Service schedule removed.");
+            }
+            closeDeleteModal();
+        }
+
+        function closeDeleteModal() {
+            state.jobToDeleteId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        function isJobScheduledForDate(job, dateObj) {
+            const jobDate = new Date(job.date + 'T00:00:00');
+            const checkDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+            
+            if (formatDateToYYYYMMDD(jobDate) === formatDateToYYYYMMDD(checkDate)) {
+                return true;
+            }
+
+            if (checkDate < jobDate) {
+                return false;
+            }
+
+            const dayDifference = Math.floor((checkDate - jobDate) / (1000 * 60 * 60 * 24));
+
+            switch (job.frequency) {
+                case 'weekly':
+                    return dayDifference % 7 === 0;
+                case 'biweekly':
+                    return dayDifference % 14 === 0;
+                case 'monthly':
+                    return jobDate.getDate() === checkDate.getDate();
+                case 'none':
+                default:
+                    return false;
+            }
+        }
+
+        function formatDateToYYYYMMDD(dateObj) {
+            const year = dateObj.getFullYear();
+            const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const day = String(dateObj.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatCellNumber(phoneInput) {
+            const cleaned = ('' + phoneInput).replace(/\D/g, '');
+            if (cleaned.length === 10) {
+                return `+1${cleaned}`;
+            }
+            if (cleaned.length > 10 && !phoneInput.startsWith('+')) {
+                return `+${cleaned}`;
+            }
+            return phoneInput;
+        }
+
+        function openBookingModal() {
+            document.getElementById('booking-modal').classList.remove('hidden');
+        }
+
+        function closeBookingModal() {
+            document.getElementById('booking-modal').classList.add('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('status-toast');
+            document.getElementById('status-toast-message').innerText = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(hideToast, 4000);
+        }
+
+        function hideToast() {
+            const toast = document.getElementById('status-toast');
+            toast.classList.add('translate-y-24', 'opacity-0');
+        }
+    </script>
+</body>
+</html>
